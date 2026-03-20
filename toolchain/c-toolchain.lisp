@@ -363,6 +363,7 @@ is bound to a temporary file name, then atomically renaming that temporary file 
   ((cflags :initarg :cflags :initform nil)
    (ldflags :initarg :ldflags :initform nil)
    (pkg-config :initarg :pkg-config :initform nil)
+   (lib-name :initarg :lib-name :initform nil)
    (type :initform "c")))
 
 (defmethod output-files ((o compile-op) (c c-file))
@@ -370,9 +371,13 @@ is bound to a temporary file name, then atomically renaming that temporary file 
          (base (format nil "~(~{~a~^__~}~)"
                        (mapcar (lambda (x) (substitute-if #\_ (complement #'alphanumericp) x))
                                (component-find-path c))))
-         (path (make-pathname :defaults i :name base)))
+         (path (make-pathname :defaults i :name base))
+         (lib-name (slot-value c 'lib-name))
+         (so-path (if lib-name
+                      (make-pathname :defaults i :name lib-name)
+                      path)))
     (list (make-o-file-name path)
-          (make-so-file-name path))))
+          (make-so-file-name so-path))))
 
 (defmethod perform ((o compile-op) (c c-file))
   (let* ((i (first (input-files o c)))
