@@ -38,6 +38,7 @@
    #:make-so-file-name #:make-exe-file-name
    #:parse-command-flags #:parse-command-flags-list
    #:invoke #:invoke-build #:cc-compile
+   #:pkg-config-cflags #:pkg-config-ldflags
    #:link-static-library #:link-shared-library
    #:link-executable #:link-lisp-executable
    ;; ASDF classes

@@ -39,6 +39,18 @@
 (defun parse-command-flags-list (strings)
   (loop for flags in strings append (parse-command-flags flags)))
 
+(defun pkg-config-cflags (pkg)
+  "Query pkg-config for compiler flags for PKG. Returns a list of strings."
+  (parse-command-flags
+   (run-program `("pkg-config" ,pkg "--cflags")
+                :output '(:string :stripped t))))
+
+(defun pkg-config-ldflags (pkg)
+  "Query pkg-config for linker flags for PKG. Returns a list of strings."
+  (parse-command-flags
+   (run-program `("pkg-config" ,pkg "--libs")
+                :output '(:string :stripped t))))
+
 (defun program-argument (x)
   (etypecase x
     (string x)
@@ -350,6 +362,7 @@ is bound to a temporary file name, then atomically renaming that temporary file 
 (defclass c-file (source-file)
   ((cflags :initarg :cflags :initform nil)
    (ldflags :initarg :ldflags :initform nil)
+   (pkg-config :initarg :pkg-config :initform nil)
    (type :initform "c")))
 
 (defmethod output-files ((o compile-op) (c c-file))
@@ -362,10 +375,15 @@ is bound to a temporary file name, then atomically renaming that temporary file 
           (make-so-file-name path))))
 
 (defmethod perform ((o compile-op) (c c-file))
-  (let ((i (first (input-files o c))))
+  (let* ((i (first (input-files o c)))
+         (pkg (slot-value c 'pkg-config))
+         (cflags (append (when pkg (pkg-config-cflags pkg))
+                         (slot-value c 'cflags)))
+         (ldflags (append (when pkg (pkg-config-ldflags pkg))
+                          (slot-value c 'ldflags))))
     (destructuring-bind (.o .so) (output-files o c)
-      (cc-compile .o (list i) (slot-value c 'cflags))
-      (link-shared-library .so (list .o) (slot-value c 'ldflags)))))
+      (cc-compile .o (list i) cflags)
+      (link-shared-library .so (list .o) ldflags))))
 
 (defmethod perform ((o load-op) (c c-file))
   (let ((o (second (input-files o c))))
